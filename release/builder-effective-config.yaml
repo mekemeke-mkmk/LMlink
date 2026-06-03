@@ -1,0 +1,25 @@
+directories:
+  output: release
+  buildResources: build
+appId: com.lmlink.app
+productName: LMlink
+files:
+  - filter:
+      - index.html
+      - main.js
+      - styles.css
+      - README.md
+      - electron/**/*
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+electronVersion: 32.3.3

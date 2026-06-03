@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LMlink</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">LM Studio multi-node workspace</p>
+          <h1>LMlink</h1>
+          <p class="lede">
+            複数の LM Studio AI をノードとして接続し、役割分担とログ共有を一つの画面で扱う開発用アプリ。
+          </p>
+        </div>
+        <div class="topbar-actions">
+          <button id="seedDemo" class="button secondary">デモ接続を読み込む</button>
+          <button id="clearAll" class="button ghost">全消去</button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="panel sidebar">
+          <section class="card">
+            <div class="card-header">
+              <h2>接続</h2>
+              <span id="connectionCount" class="pill">0</span>
+            </div>
+            <p class="muted">
+              LM Studio サーバーごとに 1 つの AI ルームとして扱います。モデルが 1 つなら自動選択、複数あるときだけ選べます。
+            </p>
+            <form id="connectionForm" class="form">
+              <label>
+                エージェント名
+                <input name="name" placeholder="Planner Bot" required />
+              </label>
+              <label>
+                サーバーアドレス
+                <input name="url" placeholder="http://192.168.0.10:1234" required />
+              </label>
+              <label>
+                役割
+                <input name="role" placeholder="設計 / 実装 / QA" required />
+              </label>
+              <div id="modelPickArea" class="model-pick-area hidden">
+                <label>
+                  モデル
+                  <select id="modelSelect" name="modelSelect"></select>
+                </label>
+                <p id="modelHint" class="muted"></p>
+              </div>
+              <button id="diagnoseModelsBtn" class="button secondary" type="button">モデル診断</button>
+              <button class="button primary" type="submit">ノードを追加</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>プロジェクト</h2>
+            </div>
+            <div class="form">
+              <label>
+                フォルダを選択
+                <input id="projectFolderInput" class="file-input" type="file" webkitdirectory directory multiple />
+              </label>
+              <button id="openProjectFolderBtn" class="button secondary" type="button">編集可能フォルダを開く</button>
+              <div class="project-summary">
+                <p id="projectSummary" class="muted">まだプロジェクトフォルダは選択されていません。</p>
+                <div id="projectFiles" class="project-files"></div>
+              </div>
+              <div class="project-editor">
+                <div class="card-header">
+                  <h3>ファイル編集</h3>
+                </div>
+                <p id="editorStatus" class="muted">編集対象のファイルを選択してください。</p>
+                <div id="editorToolbar" class="editor-toolbar hidden">
+                  <strong id="editorFileName"></strong>
+                  <span id="editorFileMeta" class="muted"></span>
+                </div>
+                <textarea id="fileEditor" class="file-editor" rows="14" spellcheck="false" placeholder="テキストファイルを選択すると内容が表示されます"></textarea>
+                <div class="editor-actions">
+                  <button id="reloadFileBtn" class="button tiny" type="button">再読み込み</button>
+                  <button id="saveFileBtn" class="button primary" type="button">保存</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>サーバー状態</h2>
+            </div>
+            <div id="serverStatusList" class="server-status-list"></div>
+          </section>
+        </aside>
+
+        <section class="panel canvas-panel">
+          <div class="card canvas-card">
+            <div class="card-header">
+              <h2>AI グループチャットルーム</h2>
+              <p class="muted">接続中のサーバーの AI がここで会話し、応答がそのまま流れます。</p>
+            </div>
+            <div id="roomStatus" class="room-status"></div>
+            <div id="chatRoom" class="chat-room" aria-label="AIグループチャットルーム"></div>
+            <form id="promptForm" class="composer">
+              <label>
+                共有メッセージ
+                <textarea
+                  name="prompt"
+                  rows="4"
+                  placeholder="例: このアプリの次の改善案を議論してください"
+                  required
+                ></textarea>
+              </label>
+              <button class="button primary" type="submit">ルームへ送信</button>
+            </form>
+          </div>
+        </section>
+
+        <aside class="panel log-panel">
+          <section class="card log-card">
+            <div class="card-header">
+              <h2>統合ログ</h2>
+              <p class="muted">接続、モデル選択、配信、出力を一括で確認できます。</p>
+            </div>
+            <div id="logList" class="log-list" aria-live="polite"></div>
+          </section>
+
+          <section class="card output-card">
+            <div class="card-header">
+              <h2>最新出力</h2>
+            </div>
+            <div id="outputPanel" class="output-panel">
+              <p class="muted">まだ出力はありません。</p>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <template id="nodeTemplate">
+      <article class="node">
+        <div class="node-top">
+          <div>
+            <h3 class="node-name"></h3>
+            <p class="node-role"></p>
+          </div>
+          <span class="status-dot"></span>
+        </div>
+        <div class="node-model-select-wrap hidden">
+          <label>
+            使用モデル
+            <select class="node-select"></select>
+          </label>
+          <p class="muted node-status-text"></p>
+        </div>
+        <dl class="node-meta">
+          <div>
+            <dt>Model</dt>
+            <dd class="node-model"></dd>
+          </div>
+          <div>
+            <dt>Endpoint</dt>
+            <dd class="node-url"></dd>
+          </div>
+        </dl>
+        <div class="node-footer">
+          <button class="button tiny ping-btn" type="button">Ping</button>
+          <button class="button tiny remove-btn" type="button">Remove</button>
+        </div>
+      </article>
+    </template>
+
+    <template id="logTemplate">
+      <article class="log-item">
+        <div class="log-head">
+          <span class="log-kind"></span>
+          <time class="log-time"></time>
+        </div>
+        <p class="log-message"></p>
+      </article>
+    </template>
+
+    <template id="chatTemplate">
+      <article class="chat-bubble">
+        <div class="chat-meta">
+          <strong class="chat-name"></strong>
+          <span class="chat-role"></span>
+          <time class="chat-time"></time>
+        </div>
+        <div class="chat-body"></div>
+        <div class="chat-actions">
+          <button class="button tiny chat-role-btn" type="button">役割変更</button>
+          <button class="button tiny chat-remove-btn" type="button">チャットから削除</button>
+        </div>
+      </article>
+    </template>
+
+    <template id="modelItemTemplate">
+      <article class="model-item">
+        <div class="model-item-head">
+          <strong class="model-item-name"></strong>
+          <span class="model-item-badge"></span>
+        </div>
+        <p class="muted model-item-meta"></p>
+        <div class="model-item-actions">
+          <button class="button tiny model-use-btn" type="button">このモデルを使う</button>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
